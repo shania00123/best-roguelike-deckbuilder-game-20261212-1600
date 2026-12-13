@@ -7,6 +7,18 @@ import { RELICS, unownedRelics } from './relics.js';
 import { generateMap, nodeById } from './map.js';
 import { makeRng } from './random.js';
 
+// Potions: one-shot flasks, carried between rooms (max 3). Click to drink.
+export const POTIONS = {
+  ember_tonic: { name: 'Ember Tonic', icon: '🧪', text: 'Heal 12 HP.', heal: 12 },
+  spark_draught: { name: 'Spark Draught', icon: '⚡', text: 'Gain 2 Energy this turn.', energy: 2 },
+  ash_bomb: { name: 'Ash Bomb', icon: '💣', text: 'Deal 10 damage to ALL enemies.', dmgAll: 10 },
+};
+export function gainPotion(run) {
+  if (run.potions.length >= 3) return null;
+  const id = run.rng.pick(Object.keys(POTIONS));
+  run.potions.push(id);
+  return POTIONS[id];
+}
 let uid = 1;
 export function cardInstance(id, upgraded = false) {
   return { uid: uid++, id, upgraded };
@@ -20,7 +32,7 @@ export function newRun(seed) {
     seed, rng, screen: 'title', overlay: null,
     hp: PLAYER_MAX_HP, maxHp: PLAYER_MAX_HP, gold: START_GOLD,
     deck: STARTER_DECK.map((id) => cardInstance(id)),
-    relics: [], columns, currentNodeId: start.id,
+    relics: [], potions: ['ember_tonic'], columns, currentNodeId: start.id,
     combat: null, reward: null, shop: null, restChoice: null, treasure: null,
     removesBought: 0, stats: { fights: 0, elites: 0, cardsPlayed: 0, damageDealt: 0, goldEarned: 0, rooms: 0 },
     log: [], selectedUid: null, message: '',
@@ -53,12 +65,14 @@ export function enterNode(run, nodeId) {
   } else run.screen = 'combat'; // fight / elite / boss: combat.js starts it
   return node;
 }
+function rngPickPotion(run) { return run.rng.pick(Object.keys(POTIONS)); }
 export function makeShop(run) {
   const cards = rewardPool(run.rng, 4).map((id) => ({ id, price: shopPrice(id), sold: false }));
   const relicId = randomRelic(run);
   return {
     cards,
     relic: relicId ? { id: relicId, price: 160, sold: false } : null,
+    potion: { id: rngPickPotion(run), price: 55, sold: false },
     removePrice: CARD_REMOVE_BASE_PRICE + run.removesBought * 25,
     removed: false,
   };
@@ -68,6 +82,7 @@ export function makeReward(run, nodeType) {
   return {
     cards: rewardPool(run.rng, count, nodeType === 'elite' || nodeType === 'boss'),
     relic: (nodeType === 'elite' || nodeType === 'boss') ? randomRelic(run) : null,
+    potion: nodeType === 'elite' ? rngPickPotion(run) : null,
     gold: 0, nodeType,
   };
 }

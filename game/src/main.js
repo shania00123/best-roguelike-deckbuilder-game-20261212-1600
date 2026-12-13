@@ -1,6 +1,6 @@
 // Emberledger boot: run state, screen actions, stage scaling.
 import { STAGE_W, STAGE_H, REST_HEAL_SHARE } from './config.js';
-import { newRun, enterNode, gainRelic, currentNode } from './state.js';
+import { newRun, enterNode, gainRelic, gainPotion, currentNode } from './state.js';
 import { startCombat, claimRewardCard, endTurn } from './combat.js';
 import { render } from './render.js';
 import { bindInput } from './input.js';
@@ -63,6 +63,13 @@ const actions = {
     gainRelic(run, item.id);
     sfx.coin(); rerender();
   },
+  shopPotion() {
+    const item = run.shop.potion;
+    if (!item || item.sold || run.gold < item.price || run.potions.length >= 3) return;
+    run.gold -= item.price; item.sold = true;
+    run.potions.push(item.id);
+    sfx.coin(); rerender();
+  },
   'shop-remove'() {
     if (run.shop.removed || run.gold < run.shop.removePrice) return;
     run.overlay = 'remove'; rerender();
@@ -93,6 +100,7 @@ const actions = {
     if (!t || t.taken) return;
     run.gold += t.gold; run.stats.goldEarned += t.gold;
     if (t.relic) gainRelic(run, t.relic);
+    gainPotion(run);
     t.taken = true;
     sfx.coin(); rerender();
   },

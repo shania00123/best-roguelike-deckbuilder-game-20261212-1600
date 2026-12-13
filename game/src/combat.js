@@ -3,7 +3,7 @@
 import { BASE_ENERGY, HAND_SIZE, REWARD_GOLD } from './config.js';
 import { cardDef } from './cards.js';
 import { ENEMIES, encounterFor } from './enemies.js';
-import { hasRelic, makeReward, gainRelic, endRun } from './state.js';
+import { hasRelic, makeReward, gainRelic, endRun, POTIONS } from './state.js';
 import { sfx } from './audio.js';
 
 export function startCombat(run, node) {
@@ -74,7 +74,7 @@ function damageEnemy(run, enemy, raw, sourceName) {
   enemy.block -= blocked;
   const dealt = dmg - blocked;
   enemy.hp -= dealt;
-  enemy.flash = Date.now();
+  enemy.flash = Date.now(); enemy.hitFx = true;
   run.stats.damageDealt += dealt;
   floater(run, enemy.uid, dealt > 0 ? `-${dealt}` : 'BLOCKED', dealt > 0 ? 'dmg' : 'blk');
   if (enemy.hp <= 0) pushLog(run, `${enemy.name} is settled in full.`);
@@ -82,6 +82,7 @@ function damageEnemy(run, enemy, raw, sourceName) {
 }
 export function playCard(run, instance, targetUid) {
   const c = run.combat;
+  if (c) { for (const e of c.enemies) e.hitFx = false; c.floaters = []; }
   const def = cardDef(instance);
   if (!c || c.over || def.cost > c.energy) return false;
   const targets = def.target === 'all' ? c.enemies.filter((e) => e.hp > 0)
@@ -141,6 +142,7 @@ function hurtPlayer(run, raw, sourceName) {
 export function endTurn(run) {
   const c = run.combat;
   if (!c || c.over) return;
+  c.floaters = [];
   c.discardPile.push(...c.hand);
   c.hand = [];
   sfx.turn();
@@ -197,9 +199,25 @@ export function checkCombatEnd(run) {
   }
   return false;
 }
+export function usePotion(run, index) {
+  const id = run.potions[index];
+  if (!id) return false;
+  const p = POTIONS[id];
+  const c = run.combat;
+  if ((p.energy || p.dmgAll) && (!c || c.over || run.screen !== 'combat')) return false;
+  run.potions.splice(index, 1);
+  if (p.heal) { run.hp = Math.min(run.maxHp, run.hp + p.heal); if (c) floater(run, 'player', `+${p.heal} HP`, 'heal'); }
+  if (p.energy) { c.energy += p.energy; floater(run, 'player', `+${p.energy} Energy`, 'gold'); }
+  if (p.dmgAll) for (const e of c.enemies) if (e.hp > 0) damageEnemy(run, e, p.dmgAll, p.name);
+  pushLog(run, `Drank ${p.name}: ${p.text}`);
+  sfx.coin();
+  if (c) checkCombatEnd(run);
+  return true;
+}
 export function claimRewardCard(run, cardId) {
   if (cardId) run.deck.push({ uid: 100000 + run.deck.length * 7 + run.stats.rooms, id: cardId, upgraded: false });
   if (run.reward && run.reward.relic) gainRelic(run, run.reward.relic);
+  if (run.reward && run.reward.potion && run.potions.length < 3) run.potions.push(run.reward.potion);
   run.reward = null;
   run.combat = null;
   run.screen = 'map';

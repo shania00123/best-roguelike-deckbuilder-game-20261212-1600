@@ -1,7 +1,7 @@
 // Keyboard + mouse: click a card, click its target; number keys play
 // the hand left to right; E ends the turn when you mean it.
 import { cardDef } from './cards.js';
-import { playCard, endTurn, playable } from './combat.js';
+import { playCard, endTurn, playable, usePotion } from './combat.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
 export function tryPlayHandCard(run, index, rerender) {
@@ -32,6 +32,8 @@ export function bindInput(run, stage, actions, rerender) {
       if (idx >= 0) tryPlayHandCard(run, idx, rerender);
       return;
     }
+    const potionEl = ev.target.closest('[data-potion-idx]');
+    if (potionEl) { if (usePotion(run, Number(potionEl.dataset.potionIdx))) rerender(); return; }
     const nodeEl = ev.target.closest('[data-node-id]');
     if (nodeEl && actions.enterNode) { actions.enterNode(nodeEl.dataset.nodeId); return; }
     const rewardEl = ev.target.closest('[data-reward-card]');
@@ -39,6 +41,7 @@ export function bindInput(run, stage, actions, rerender) {
     const shopEl = ev.target.closest('[data-shop-card]');
     if (shopEl && actions.shopCard) { actions.shopCard(shopEl.dataset.shopCard); return; }
     if (ev.target.closest('[data-shop-relic]') && actions.shopRelic) { actions.shopRelic(); return; }
+    if (ev.target.closest('[data-shop-potion]') && actions.shopPotion) { actions.shopPotion(); return; }
     const upgradeEl = ev.target.closest('[data-upgrade-uid]');
     if (upgradeEl && actions.upgradeCard) { actions.upgradeCard(Number(upgradeEl.dataset.upgradeUid)); return; }
     const removeEl = ev.target.closest('[data-remove-uid]');
